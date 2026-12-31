@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Build a Friend</title>
-<meta name="claude:search" content="Build a Friend, a children's touch game in English and Mandarin. Pick one of four children, then add eyes, ears, nose, mouth, hair, hands and feet as the friend asks for them. The finished friend says hello, asks simple questions and sings Head, Shoulders, Knees and Toes with actions. Bold teal background, yellow picture cards down the right side, a language switch on the first screen.">
+<meta name="claude:search" content="Build a Friend, a children's touch game in English and Mandarin. Pick one of four children, then add eyes, ears, nose, mouth, hair, hands and feet as the friend asks for them. The finished friend says hello, asks simple questions and sings the English song Head, Shoulders, Knees and Toes with actions. Bold teal background, yellow picture cards down the right side, a language switch on the first screen.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Build a Friend">
@@ -259,22 +259,30 @@ const spot = { eyes: [300, 222], ears: [300, 226], nose: [300, 262], mouth: [300
 const onScreen = p => { const m = $('kid').getScreenCTM(), [x, y] = spot[p]; return [m.a * x + m.e, m.d * (y + (p === 'feet' ? 0 : now[4])) + m.f]; };
 const sparks = (x, y) => { if (still) return; for (let i = 0; i < 10; i++) { const s = document.createElement('i'); s.className = 'spark'; s.style.cssText = `left:${x}px;top:${y}px;background:${['#ffd84d', '#fff', '#ff9d7a'][i % 3]}`; $('play').append(s); const a = i / 10 * 6.283, r = innerHeight * .17; s.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${Math.cos(a) * r}px,${Math.sin(a) * r}px) scale(.2)`, opacity: 0 }], { duration: 650, easing: 'ease-out' }).onfinish = () => s.remove(); } };
 
-// New cards arrive just after a part lands, but never while a finger is holding one.
-let dealing = 0;
-const dealSoon = ms => { clearTimeout(dealing); dealing = setTimeout(() => { if (held) return dealSoon(120); dealing = 0; deal(); }, ms); };
+// Cards are only on screen while a question is open, so a tap always answers the question she is hearing.
 const deal = () => {
-  const left = PARTS.filter(p => !has.has(p)); asked = left[0];
+  const left = PARTS.filter(p => !has.has(p)); asked = left[0]; misses = 0;
   const others = left.slice(1).sort(() => Math.random() - .5).slice(0, 2);
   const cards = [asked, ...others].sort(() => Math.random() - .5);
   $('rail').innerHTML = cards.map((p, i) => `<button class="card in" data-p="${p}" aria-label="${WORDS[p][0]}" style="animation-delay:${i * 70}ms">${icon(p, FRIENDS[friend])}</button>`).join('');
 };
+const nudge = () => { const c = document.querySelector(`.card[data-p=${asked}]`); if (c) { c.classList.remove('in', 'hint'); c.getBoundingClientRect(); c.classList.add('hint'); } };
+let misses = 0, quiet = false;                          // quiet: the question has been asked and the friend is waiting
 const ask = async (step, mine) => {
-  await say('where-' + asked, step, mine);
+  quiet = false; await say('where-' + asked, step, mine);
   for (let i = 0; i < 2; i++) {                         // a gentle reminder, twice, then it waits quietly
-    await step(wait(7000));
-    const c = document.querySelector(`.card[data-p=${asked}]`); if (c) { c.classList.remove('in', 'hint'); c.getBoundingClientRect(); c.classList.add('hint'); }
-    await say('where-' + asked, step, mine);
+    quiet = true; await step(wait(7000)); quiet = false;
+    nudge(); await say('where-' + asked, step, mine);
   }
+  quiet = true;
+};
+// The wrong part slides back and the friend asks again. After two misses the right card wiggles.
+const refuse = c => {
+  const from = c.style.transform || 'none'; c.classList.remove('held'); c.style.transform = '';
+  c.animate([{ transform: from }, { transform: 'none', offset: .45 }, { transform: 'translateX(-9px)', offset: .6 }, { transform: 'translateX(9px)', offset: .75 }, { transform: 'translateX(-5px)', offset: .88 }, { transform: 'none' }], { duration: 480, easing: 'ease-out' });
+  chime(247, 208);
+  if (++misses >= 2) nudge();
+  if (quiet) go(ask);
 };
 const begin = i => {
   friend = i; has = new Set(); $('start').hidden = true; $('play').hidden = false;
@@ -283,17 +291,17 @@ const begin = i => {
 };
 const give = (p, card) => {
   if (has.has(p)) return;
+  if (p !== asked) return refuse(card);
   has.add(p); chime(523, 784);
   const from = card.getBoundingClientRect(), [x, y] = onScreen(p);
   const fly = card.cloneNode(true); fly.className = ''; fly.style.cssText = `position:fixed;z-index:9;pointer-events:none;background:none;left:${from.left}px;top:${from.top}px;width:${from.width}px;height:${from.height}px`;
-  fly.firstElementChild.style.cssText = 'width:100%;height:100%'; document.body.append(fly); card.style.visibility = 'hidden';
+  fly.firstElementChild.style.cssText = 'width:100%;height:100%'; document.body.append(fly); $('rail').innerHTML = '';
   fly.animate([{ transform: 'none' }, { transform: `translate(${x - from.left - from.width / 2}px,${y - from.top - from.height / 2}px)` }], { duration: 320, easing: 'cubic-bezier(.4,0,.3,1)' }).onfinish = () => fly.remove();
   go(async (step, mine) => {
     setTimeout(() => { if (!kid || !has.has(p)) return; for (const el of parts(p)) el.classList.remove('off'); flash(p, 'pop'); sparks(x, y); if (p === 'feet') pose('rest'); }, 300);
     const more = PARTS.some(q => !has.has(q));
-    if (more) dealSoon(380); else { clearTimeout(dealing); dealing = 0; $('rail').innerHTML = ''; }
     await step(wait(330)); await say(p, step, mine);
-    if (more) { await step(wait(350)); while (dealing) await step(wait(100)); await ask(step, mine); }
+    if (more) { await step(wait(150)); deal(); await ask(step, mine); }
     else { await step(wait(200)); await meet(step, mine); }
   });
 };
@@ -315,19 +323,19 @@ const aged = async (step, mine) => { $('rail').innerHTML = ''; pose('cheer'); ch
 const singing = async (step, mine) => {
   again = null; only(ARROW, 'Skip the song', () => go(ending)); pose('rest');
   await say('sing', step, mine);
-  for (const l of order.length > 1 ? ['en', 'zh'] : ['en']) { await step(sing(l, mine)); pose('cheer'); await step(wait(900)); }
+  await step(sing(mine)); pose('cheer'); await step(wait(900));
   await ending(step, mine);
 };
-const sing = async (l, mine) => {
-  const [, map] = await Promise.all([clip(l + '-song'), songMap]); if (mine !== run) return;
-  if (!map || !clips[l + '-song']) return;
-  caption(); const list = map[l].events; let i = 0; pose('rest');
-  const done = play(l + '-song', mine), me = playing;
+const sing = async mine => {                             // the song is in English only
+  const [, map] = await Promise.all([clip('en-song'), songMap]); if (mine !== run) return;
+  if (!map || !clips['en-song']) return;
+  caption(); const list = map.en.events; let i = 0; pose('rest');
+  const done = play('en-song', mine), me = playing;
   const timer = setInterval(() => {
     if (mine !== run) return clearInterval(timer);
     if (!playing) return;
     const t = ac.currentTime - playing.at + .06;
-    while (i < list.length && t >= list[i][0]) { const w = list[i++][1]; pose(w); flash(w === 'toes' || w === 'knees' ? 'feet' : w, 'show'); const [en, zh, py] = WORDS[w]; $('en').textContent = l === 'en' ? en : ''; $('zh').textContent = l === 'zh' ? zh : ''; $('py').textContent = l === 'zh' ? py : ''; }
+    while (i < list.length && t >= list[i][0]) { const w = list[i++][1]; pose(w); flash(w === 'toes' || w === 'knees' ? 'feet' : w, 'show'); $('en').textContent = WORDS[w][0]; }
   }, 30);
   await done; clearInterval(timer);
 };
@@ -335,10 +343,10 @@ const ending = async (step, mine) => {
   $('rail').innerHTML = ''; button(NOTE, 'Sing again', () => go(singing), 'alt'); button(ARROW, 'Make another friend', home);
   pose('wave'); await say('bye', step, mine); pose('rest'); caption();
 };
-const home = () => { clearTimeout(dealing); dealing = 0; held = null; hush(); kid = null; again = null; $('kid').innerHTML = ''; $('play').classList.remove('listening'); $('play').hidden = true; $('start').hidden = false; go((step, mine) => say('pick', step, mine)); };
+const home = () => { held = null; hush(); kid = null; again = null; $('kid').innerHTML = ''; $('play').classList.remove('listening'); $('play').hidden = true; $('start').hidden = false; go((step, mine) => say('pick', step, mine)); };
 
 /* ---------- touch ---------- */
-// A tap or a drag, however rough, gives the friend the part. Extra fingers are ignored.
+// A tap or a drag, however rough, offers the part to the friend. Extra fingers are ignored.
 $('rail').addEventListener('pointerdown', e => {
   const c = e.target.closest('.card'); if (!c || held) return;
   wake(); e.preventDefault(); held = { c, id: e.pointerId, x: e.clientX, y: e.clientY };
@@ -353,7 +361,7 @@ addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
 $('rail').addEventListener('click', e => { const c = e.target.closest('.card'); if (c && e.detail === 0) give(c.dataset.p, c); });   // keyboard
 $('stage').addEventListener('pointerdown', e => {       // tap the friend to hear the question again
   if (e.target.closest('#home')) return; wake();
-  if (again) again(); else if (has.size < PARTS.length && kid && !held && !dealing) go(ask);
+  if (again) again(); else if (kid && !held && document.querySelector('.card')) go(ask);
 });
 $('home').onclick = home;
 document.addEventListener('touchend', wake); document.addEventListener('pointerup', wake);
@@ -370,7 +378,7 @@ let saved; try { saved = localStorage.getItem('friend-lang'); } catch (e) {}
 mode(['zh,en', 'en,zh', 'en'].includes(saved) ? saved : 'zh,en');
 const songMap = fetch('audio/songs.json').then(r => r.json()).catch(() => null);
 for (const k of Object.keys(WORDS)) if (!['head', 'shoulders', 'knees', 'toes'].includes(k)) { grab('en-' + k); grab('zh-' + k); }
-grab('en-song'); grab('zh-song');
+grab('en-song');
 requestAnimationFrame(frame);
 if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
