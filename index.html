@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Build a Friend</title>
+<meta name="claude:search" content="Build a Friend, a children's touch game in English and Mandarin. Pick one of four children, then add eyes, ears, nose, mouth, hair, hands and feet as the friend asks for them. The finished friend says hello, asks simple questions and sings Head, Shoulders, Knees and Toes with actions. Bold teal background, yellow picture cards down the right side, a language switch on the first screen.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Build a Friend">
+<meta name="theme-color" content="#0d8f8c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{--teal:#0d8f8c;--deep:#0a7270;--butter:#ffd84d;--cream:#fff6dc;--ink:#17333a;--go:#e8425a;color-scheme:light}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--teal);color:var(--ink);font-family:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold","PingFang SC",system-ui,sans-serif}
+body{position:fixed;inset:0;touch-action:none}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;padding:0;cursor:pointer;touch-action:none}
+button:focus-visible{outline:5px solid #fff;outline-offset:3px}
+
+#start{position:absolute;inset:0;display:flex;flex-direction:column;padding:3vmin 3.5vmin 7vmin;gap:2.5vmin}
+#start header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1.5vmin 3vmin}
+h1{margin:0;color:#fff;font-size:clamp(30px,6.4vmin,52px);line-height:1.05;font-weight:800}
+#langs{display:flex;padding:5px;border-radius:99px;background:var(--deep)}
+#langs button{min-height:44px;padding:0 18px;border-radius:99px;background:none;color:#fff;font-size:17px;font-weight:700;white-space:nowrap}
+#langs [aria-pressed=true]{background:#fff;color:var(--ink)}
+#friends{flex:1;min-height:0;display:grid;gap:2.5vmin;grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(orientation:portrait){#friends{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}}
+#friends button{border-radius:5vmin;overflow:hidden;min-height:0;box-shadow:0 1vmin 0 rgba(0,40,45,.28);transition:transform .12s}
+#friends button:active{transform:translateY(.7vmin) scale(.98)}
+#friends svg{width:100%;height:100%;display:block;padding:6% 4% 0}
+
+#play{--rail:clamp(120px,32vmin,270px);position:absolute;inset:0}
+#stage{position:absolute;inset:0 var(--rail) 0 0;overflow:hidden}
+#kid{position:absolute;left:0;top:19vmin;width:100%;height:calc(100% - 20vmin);overflow:visible}
+#words{position:absolute;top:2.5vmin;left:calc(max(64px,12vmin) + 4vmin);right:2vmin;min-height:15vmin;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;font-weight:800;line-height:1.15;pointer-events:none}
+#en{font-size:clamp(26px,6.2vmin,54px)}
+#zh{font-size:clamp(20px,4.4vmin,38px)}
+#py{font-size:clamp(14px,2.5vmin,20px);font-weight:600}
+#home{position:absolute;left:2.5vmin;top:2.5vmin;width:12vmin;height:12vmin;min-width:64px;min-height:64px;border-radius:50%;background:var(--deep);display:grid;place-items:center}
+#home svg{width:46%}
+#rail{position:absolute;top:0;right:0;bottom:0;width:var(--rail);background:var(--butter);display:flex;flex-direction:column;justify-content:center;gap:2.4vmin;padding:2.4vmin}
+.card{position:relative;flex:1;min-height:0;max-height:32vmin;border-radius:4vmin;background:#a9dfe0;box-shadow:0 .9vmin 0 #d9ab12;z-index:1}
+.card svg{width:100%;height:100%;display:block;padding:9%;pointer-events:none}
+.card.held{z-index:5;box-shadow:0 2vmin 3vmin rgba(0,40,45,.35)}
+.card.in{animation:in .35s cubic-bezier(.3,1.5,.5,1) backwards}
+.card.hint{animation:hint .5s ease-in-out 4 alternate}
+@keyframes in{from{transform:scale(0)}}
+@keyframes hint{to{transform:scale(1.07) rotate(3deg)}}
+.round{align-self:center;width:min(100%,21vmin);aspect-ratio:1;border-radius:50%;background:var(--go);box-shadow:0 .9vmin 0 #a92036;display:grid;place-items:center}
+.round.alt{background:var(--teal);box-shadow:0 .9vmin 0 var(--deep)}
+.round svg{width:54%}
+.round:active,#home:active{transform:scale(.95)}
+.round.ready{animation:hint .7s ease-in-out infinite alternate}
+
+.part{transform-box:fill-box;transform-origin:center}
+.part.off{display:none}
+.part.pop{animation:pop .55s cubic-bezier(.3,1.7,.5,1)}
+.part.show{animation:show .42s ease-in-out}
+@keyframes pop{from{transform:scale(0)}}
+@keyframes show{50%{transform:scale(1.28)}}
+#ear-dots{opacity:0;transition:opacity .25s}
+.listening #ear-dots{opacity:1}
+.listening #ear-dots circle{animation:dot .6s ease-in-out infinite alternate}
+#ear-dots circle:nth-of-type(2){animation-delay:.2s!important}
+#ear-dots circle:nth-of-type(3){animation-delay:.4s!important}
+@keyframes dot{to{transform:translateY(-9px)}}
+.spark{position:absolute;width:3vmin;height:3vmin;margin:-1.5vmin;border-radius:50%;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.card.hint,.round.ready,.part.show,.listening #ear-dots circle{animation:none}}
+</style>
+</head>
+<body>
+<main id="start">
+  <header>
+    <h1>Build a Friend 拼朋友</h1>
+    <div id="langs" role="group" aria-label="Which language is spoken first">
+      <button data-m="zh,en">中文 then English</button><button data-m="en,zh">English then 中文</button><button data-m="en">English only</button>
+    </div>
+  </header>
+  <div id="friends"></div>
+</main>
+
+<section id="play" hidden aria-label="Building a friend">
+  <div id="stage">
+    <svg id="kid" viewBox="0 0 600 770" role="img" aria-label="Your friend"></svg>
+    <div id="words" aria-live="polite"><div id="en"></div><div id="zh" lang="zh"></div><div id="py"></div></div>
+    <button id="home" aria-label="Pick another friend"><svg viewBox="0 0 60 60" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M36 10L14 30L36 50"/></svg></button>
+  </div>
+  <div id="rail"></div>
+</section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- words ---------- */
+// The clip for each line is audio/en-<key>.mp3 and audio/zh-<key>.mp3.
+const WORDS = {
+  pick: ['Pick a friend!', '选一个朋友吧！', 'xuǎn yí gè péngyou ba'],
+  eyes: ['Eyes', '眼睛', 'yǎnjing'], ears: ['Ears', '耳朵', 'ěrduo'], nose: ['Nose', '鼻子', 'bízi'], mouth: ['Mouth', '嘴巴', 'zuǐba'],
+  hair: ['Hair', '头发', 'tóufa'], hands: ['Hands', '手', 'shǒu'], feet: ['Feet', '脚', 'jiǎo'],
+  head: ['Head', '头', 'tóu'], shoulders: ['Shoulders', '肩膀', 'jiānbǎng'], knees: ['Knees', '膝盖', 'xīgài'], toes: ['Toes', '脚趾', 'jiǎozhǐ'],
+  done: ['All done! Thank you!', '做好啦！谢谢你！', 'zuò hǎo la! xièxie nǐ'],
+  hello: ['Hi! What’s your name?', '你好！你叫什么名字？', 'nǐ hǎo! nǐ jiào shénme míngzi'],
+  nice: ['Nice to meet you!', '很高兴认识你！', 'hěn gāoxìng rènshi nǐ'],
+  old: ['How old are you?', '你几岁啦？', 'nǐ jǐ suì la'],
+  wow: ['Wow!', '哇！真棒！', 'wa! zhēn bàng'],
+  sing: ['Let’s sing!', '我们来唱歌吧！', 'wǒmen lái chànggē ba'],
+  bye: ['Bye-bye! See you soon!', '再见！下次见！', 'zàijiàn! xià cì jiàn'],
+};
+const PARTS = ['eyes', 'mouth', 'nose', 'ears', 'hair', 'hands', 'feet'];
+for (const p of PARTS) WORDS['where-' + p] = [`Where ${/s$|feet/.test(p) ? 'are' : 'is'} my ${p}?`, `我的${WORDS[p][1]}呢？`, `wǒ de ${WORDS[p][2]} ne`];
+
+/* ---------- the four friends ---------- */
+const FRIENDS = [
+  { name: 'Friend with a black bob', bg: '#ff9d7a', skin: '#f8d0a4', shade: '#e9a877', hair: '#2a2230', shirt: '#ffd84d', trim: '#f0a81c', shorts: '#e8425a',
+    back: 'M146 205C132 30 468 30 454 205L466 318Q440 346 402 330H198Q160 346 134 318Z', front: 'M160 196C162 28 438 28 440 196C402 166 350 160 300 161C250 160 198 166 160 196Z' },
+  { name: 'Friend with short brown hair', bg: '#8fd0ee', skin: '#eeb684', shade: '#d38f58', hair: '#6b3d22', shirt: '#e8425a', trim: '#b92640', shorts: '#27507a',
+    back: '', front: 'M157 205C140 70 250 38 318 52C352 30 402 50 408 84C448 112 446 166 441 205C426 160 398 142 352 146C290 152 228 140 208 118C186 142 170 166 157 205Z' },
+  { name: 'Friend with two puffs', bg: '#ffd84d', skin: '#94603f', shade: '#6f4229', hair: '#241814', shirt: '#7d4fc4', trim: '#5c33a0', shorts: '#ff9d3c',
+    puffs: [[158, 92, 66], [442, 92, 66]], back: '', front: 'M160 196C160 28 440 28 440 196C424 132 366 108 300 122C234 108 176 132 160 196Z' },
+  { name: 'Friend with orange curls', bg: '#f7b6cf', skin: '#fddcc2', shade: '#f0ad88', hair: '#d9602a', shirt: '#2f9e5b', trim: '#1f7a43', shorts: '#27507a', freckles: true,
+    puffs: [[160, 190, 34], [152, 140, 38], [440, 190, 34], [448, 140, 38]], back: '', curls: [[186, 98, 40], [236, 72, 42], [294, 62, 44], [352, 70, 42], [410, 98, 40], [216, 128, 32], [270, 116, 34], [326, 116, 34], [382, 130, 32]] },
+];
+const balls = (list, fill) => (list || []).map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`).join('');
+
+// Each part is drawn once here and used on the friend, on the cards and on the first screen.
+const draw = {
+  hairBack: f => balls(f.puffs, f.hair) + (f.back ? `<path d="${f.back}" fill="${f.hair}"/>` : ''),
+  hairFront: f => (f.front ? `<path d="${f.front}" fill="${f.hair}"/>` : '') + balls(f.curls, f.hair),
+  ear: f => `<ellipse rx="33" ry="40" fill="${f.skin}"/><path d="M6-18C-20-24-22 14-2 18" fill="none" stroke="${f.shade}" stroke-width="8" stroke-linecap="round"/>`,
+  ears: f => [[160, 1], [440, -1]].map(([x, s]) => `<g transform="translate(${x} 226) scale(${s} 1)">${draw.ear(f)}</g>`).join(''),
+  eyes: () => [245, 355].map(x => `<ellipse cx="${x}" cy="222" rx="27" ry="31" fill="#fff"/><ellipse cx="${x}" cy="225" rx="18" ry="22" fill="#1d1a26"/><circle cx="${x + 7}" cy="216" r="7" fill="#fff"/>`).join(''),
+  nose: f => `<path d="M300 236C288 236 288 252 279 260C268 270 276 284 288 280Q300 288 312 280C324 284 332 270 321 260C312 252 312 236 300 236Z" fill="${f.shade}"/><ellipse cx="290" cy="273" rx="4.5" ry="3.5" fill="#3a1d1488"/><ellipse cx="310" cy="273" rx="4.5" ry="3.5" fill="#3a1d1488"/>`,
+  mouth: () => `<g class="lips"><path d="M256 292Q300 302 344 292Q338 332 300 332Q262 332 256 292Z" fill="#9c2136"/><path d="M276 322Q300 306 324 322Q314 332 300 332Q286 332 276 322Z" fill="#ff8a94"/><path d="M264 294Q300 303 336 294L333 302Q300 311 267 302Z" fill="#fff"/></g>`,
+  hand: f => `<g stroke="${f.shade}" stroke-width="18" stroke-linecap="round"><path d="M-12 8L-18 32M-4 10L-6 39M5 10L6 39M13 8L18 32M16-4L31 8"/></g><circle r="23.5" fill="${f.shade}"/><g stroke="${f.skin}" stroke-width="13" stroke-linecap="round"><path d="M-12 8L-18 32M-4 10L-6 39M5 10L6 39M13 8L18 32M16-4L31 8"/></g><circle r="21" fill="${f.skin}"/><path d="M-9 15L-11 23M0 17V26M9 15L11 23" stroke="${f.shade}" stroke-width="3" stroke-linecap="round"/>`,
+  foot: f => `<ellipse cx="0" cy="-2" rx="35" ry="21" fill="${f.skin}"/>` + [[-29, 9, 11], [-13, 13, 9], [1, 14, 8.5], [14, 13, 8], [26, 9, 7]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f.skin}" stroke="${f.shade}" stroke-width="2.5"/>`).join('') + `<ellipse cx="0" cy="-5" rx="30" ry="15" fill="${f.skin}"/>`,
+};
+const ICON = {
+  eyes: f => ['205 165 190 115', draw.eyes(f)], nose: f => ['258 225 84 70', draw.nose(f)], mouth: f => ['240 270 120 80', draw.mouth(f)],
+  ears: f => ['0 0 150 100', `<g transform="translate(38 50)">${draw.ear(f)}</g><g transform="translate(112 50) scale(-1 1)">${draw.ear(f)}</g>`],
+  hair: f => ['85 10 430 345', draw.hairBack(f) + draw.hairFront(f)],
+  hands: f => ['0 0 150 100', `<g transform="translate(40 40) rotate(14) scale(1.15)">${draw.hand(f)}</g><g transform="translate(110 40) scale(-1.15 1.15) rotate(14)">${draw.hand(f)}</g>`],
+  feet: f => ['0 0 160 100', `<g transform="translate(41 50)">${draw.foot(f)}</g><g transform="translate(119 50) scale(-1 1)">${draw.foot(f)}</g>`],
+};
+const icon = (p, f) => { const [box, art] = ICON[p](f); return `<svg viewBox="${box}">${art}</svg>`; };
+
+const kidSVG = (f, has) => {
+  const c = p => `class="part ${p}${has ? '' : ' off'}"`;
+  return `<ellipse cx="300" cy="722" rx="265" ry="38" fill="#0a7270"/>
+  <g ${c('feet')}><path class="legL limb" stroke="${f.skin}"/><path class="legR limb" stroke="${f.skin}"/><g class="footL" transform="translate(246 712)">${draw.foot(f)}</g><g class="footR" transform="translate(354 712) scale(-1 1)">${draw.foot(f)}</g></g>
+  <g class="up">
+    <g ${c('hair')}>${draw.hairBack(f)}</g>
+    <g class="part shorts"><path d="M216 478H384L396 560Q352 578 304 562H296Q248 578 204 560Z" fill="${f.shorts}"/></g>
+    <g class="part shoulders"><path d="M268 338H332Q392 346 402 400L392 512Q300 530 208 512L198 400Q208 346 268 338Z" fill="${f.shirt}"/><path d="M203 442Q300 460 397 442L395 470Q300 488 205 470Z" fill="${f.trim}"/></g>
+    <g class="part head">
+      <g ${c('ears')}>${draw.ears(f)}</g>
+      <path d="M300 82C392 82 440 146 438 222C436 304 376 346 300 346C224 346 164 304 162 222C160 146 208 82 300 82Z" fill="${f.skin}"/>
+      <ellipse cx="205" cy="272" rx="24" ry="16" fill="#f2566b" opacity=".34"/><ellipse cx="395" cy="272" rx="24" ry="16" fill="#f2566b" opacity=".34"/>
+      ${f.freckles ? [[196, 256], [212, 262], [226, 254], [374, 254], [388, 262], [404, 256]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.5" fill="${f.shade}"/>`).join('') : ''}
+      <g ${c('mouth')}>${draw.mouth(f)}</g><g ${c('nose')}>${draw.nose(f)}</g><g ${c('eyes')}><g class="lids">${draw.eyes(f)}</g></g>
+      <g ${c('hair')}>${draw.hairFront(f)}</g>
+    </g>
+  </g>
+  <g ${c('hands')}><path class="armL limb" stroke="${f.skin}"/><path class="armR limb" stroke="${f.skin}"/><path class="slL sleeve" stroke="${f.shirt}"/><path class="slR sleeve" stroke="${f.shirt}"/><g class="handL">${draw.hand(f)}</g><g class="handR">${draw.hand(f)}</g></g>
+  <g id="ear-dots"><path d="M470 44H566Q588 44 588 66V104Q588 126 566 126H500L462 148L472 122Q448 118 448 100V66Q448 44 470 44Z" fill="#fff"/><circle cx="487" cy="86" r="9" fill="#0d8f8c"/><circle cx="518" cy="86" r="9" fill="#0d8f8c"/><circle cx="549" cy="86" r="9" fill="#0d8f8c"/></g>`;
+};
+
+/* ---------- moving the body ---------- */
+// Hands [left x, left y, right x, right y] and how far the body is lowered.
+const POSE = {
+  rest: [172, 540, 428, 540, 0], sit: [172, 690, 428, 690, 150], head: [222, 84, 378, 84, 0], shoulders: [222, 372, 378, 372, 0], knees: [214, 604, 386, 604, 62], toes: [208, 688, 392, 688, 128],
+  eyes: [178, 278, 422, 278, 0], ears: [146, 240, 454, 240, 0], nose: [172, 540, 352, 286, 0], mouth: [172, 540, 376, 322, 0], wave: [172, 540, 492, 226, 0], cheer: [120, 200, 480, 200, 0],
+};
+const place = (svg, [lx, ly, rx, ry, low]) => {
+  const q = s => svg.querySelector(s), set = (s, a, v) => q(s) && q(s).setAttribute(a, v);
+  set('.up', 'transform', `translate(0 ${low.toFixed(1)})`);
+  for (const [side, x, y, sx, out] of [['L', lx, ly, 222, -1], ['R', rx, ry, 378, 1]]) {
+    const sy = 382 + low, dx = x - sx, dy = y - sy, d = Math.hypot(dx, dy) || 1;
+    let nx = -dy / d, ny = dx / d; if (nx * out < 0) { nx = -nx; ny = -ny; }
+    if (d < 60) { nx = out * .8; ny = .6; }
+    const bend = Math.min(120, Math.max(y < sy - 40 ? 92 : 26, Math.sqrt(Math.max(0, 190 * 190 - d * d)) * .8));
+    const cx = sx + dx / 2 + nx * bend, cy = sy + dy / 2 + ny * bend;
+    set('.arm' + side, 'd', `M${sx} ${sy}Q${cx} ${cy} ${x} ${y}`);
+    const m = (a, b) => a + (b - a) * .42;                      // short sleeve: the first part of the same curve
+    set('.sl' + side, 'd', `M${sx} ${sy}Q${m(sx, cx)} ${m(sy, cy)} ${m(m(sx, cx), m(cx, x))} ${m(m(sy, cy), m(cy, y))}`);
+    set('.hand' + side, 'transform', `translate(${x} ${y}) rotate(${Math.atan2(y - cy, x - cx) * 180 / Math.PI - 90}) scale(${out < 0 ? -1 : 1} 1)`);
+    const hx = 300 + out * 42, fx = 300 + out * 54;
+    set('.leg' + side, 'd', `M${hx} ${540 + low}Q${fx + out * low * .95} ${620 + low * .3} ${fx} 700`);
+  }
+};
+let kid = null, now = POSE.rest.slice(), goal = 'rest', talk = 0;
+const pose = p => goal = p;
+const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+let last = 0;
+const frame = t => {
+  const dt = Math.min(.05, (t - last) / 1000); last = t;
+  if (kid) {
+    const g = POSE[goal].slice(), k = 1 - Math.exp(-dt * 13);
+    if (goal === 'wave' && !still) g[2] += Math.sin(t / 130) * 34;
+    if (goal === 'cheer' && !still) { const b = Math.abs(Math.sin(t / 190)) * 30; g[1] -= b; g[3] -= b; }
+    if (goal === 'rest' && !still) g[4] += Math.sin(t / 650) * 3;
+    if (goal === 'sit' && !still) g[4] += Math.sin(t / 650) * 3;
+    now = now.map((v, i) => v + (g[i] - v) * k);
+    place(kid, now);
+    talk += (loud() - talk) * .4;
+    const lips = kid.querySelector('.lips'); if (lips) lips.setAttribute('transform', `translate(0 ${294 * (.38 - talk * .75)}) scale(1 ${.62 + talk * .75})`);
+    const lids = kid.querySelector('.lids'), shut = t % 3700 < 130; lids.setAttribute('transform', shut ? 'translate(0 200) scale(1 .1)' : '');
+  }
+  requestAnimationFrame(frame);
+};
+
+/* ---------- sound ---------- */
+let ac, meter, bytes, songs = {}; const clips = {};
+const files = new Map();
+const grab = id => files.has(id) ? files.get(id) : files.set(id, fetch(`audio/${id}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { files.delete(id); return null; })).get(id);
+const clip = async id => {
+  if (clips[id]) return clips[id];
+  const raw = await grab(id); if (!raw || !ac) return null;
+  return clips[id] = await new Promise(ok => ac.decodeAudioData(raw.slice(0), ok, () => ok(null)));
+};
+const wake = () => {
+  if (!ac) {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    try { navigator.audioSession.type = 'playback'; } catch (e) {}
+    ac = new AC(); meter = ac.createAnalyser(); meter.fftSize = 512; bytes = new Uint8Array(512); meter.connect(ac.destination);
+  }
+  if (ac.state !== 'running') ac.resume().catch(() => {});
+};
+const loud = () => { if (!playing || !meter) return 0; meter.getByteTimeDomainData(bytes); let m = 0; for (const b of bytes) m = Math.max(m, Math.abs(b - 128)); return Math.min(1, m / 60); };
+let playing = null;
+const hush = () => { if (playing) { const p = playing; playing = null; try { p.src.stop(); } catch (e) {} p.end(); } };
+const play = async (id, mine) => {                    // resolves when the clip ends, or straight away without sound
+  const buf = await clip(id); if (mine !== run) return;
+  if (!buf) return wait(900);
+  hush();
+  return new Promise(end => {
+    const src = ac.createBufferSource(); src.buffer = buf; src.connect(meter);
+    const me = playing = { src, end, at: ac.currentTime };
+    src.onended = () => { if (playing === me) playing = null; end(); };
+    src.start();
+  });
+};
+const chime = (...notes) => { if (!ac) return; notes.forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * .08; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.09, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + .5); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .5); }); };
+
+/* ---------- the game ---------- */
+// Every tap that moves things on starts a new run; older scripts see the number changed and stop.
+let held = null, run = 0, order = ['zh', 'en'], friend = 0, has = new Set(), asked = '';
+class Stop extends Error {}
+const go = script => { const mine = ++run; hush(); $('play').classList.remove('listening'); script(async p => { const v = await p; if (mine !== run) throw new Stop(); return v; }, mine).catch(e => { if (!(e instanceof Stop)) console.error(e); }); };
+const caption = key => { const [en, zh, py] = key ? WORDS[key] : ['', '', '']; const both = order.includes('zh'); $('en').textContent = en; $('zh').textContent = both ? zh : ''; $('py').textContent = both ? py : ''; };
+const say = async (key, step, mine) => { caption(key); for (const l of order) { await step(play(`${l}-${key}`, mine)); await step(wait(160)); } };
+
+const parts = p => [...kid.querySelectorAll('.part.' + p)];
+const flash = (p, cls) => { for (const el of parts(p)) { el.classList.remove('pop', 'show'); el.getBoundingClientRect(); el.classList.add(cls); } };
+const spot = { eyes: [300, 222], ears: [300, 226], nose: [300, 262], mouth: [300, 310], hair: [300, 90], hands: [300, 430], feet: [300, 690] };
+const onScreen = p => { const m = $('kid').getScreenCTM(), [x, y] = spot[p]; return [m.a * x + m.e, m.d * (y + (p === 'feet' ? 0 : now[4])) + m.f]; };
+const sparks = (x, y) => { if (still) return; for (let i = 0; i < 10; i++) { const s = document.createElement('i'); s.className = 'spark'; s.style.cssText = `left:${x}px;top:${y}px;background:${['#ffd84d', '#fff', '#ff9d7a'][i % 3]}`; $('play').append(s); const a = i / 10 * 6.283, r = innerHeight * .17; s.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${Math.cos(a) * r}px,${Math.sin(a) * r}px) scale(.2)`, opacity: 0 }], { duration: 650, easing: 'ease-out' }).onfinish = () => s.remove(); } };
+
+// New cards arrive just after a part lands, but never while a finger is holding one.
+let dealing = 0;
+const dealSoon = ms => { clearTimeout(dealing); dealing = setTimeout(() => { if (held) return dealSoon(120); dealing = 0; deal(); }, ms); };
+const deal = () => {
+  const left = PARTS.filter(p => !has.has(p)); asked = left[0];
+  const others = left.slice(1).sort(() => Math.random() - .5).slice(0, 2);
+  const cards = [asked, ...others].sort(() => Math.random() - .5);
+  $('rail').innerHTML = cards.map((p, i) => `<button class="card in" data-p="${p}" aria-label="${WORDS[p][0]}" style="animation-delay:${i * 70}ms">${icon(p, FRIENDS[friend])}</button>`).join('');
+};
+const ask = async (step, mine) => {
+  await say('where-' + asked, step, mine);
+  for (let i = 0; i < 2; i++) {                         // a gentle reminder, twice, then it waits quietly
+    await step(wait(7000));
+    const c = document.querySelector(`.card[data-p=${asked}]`); if (c) { c.classList.remove('in', 'hint'); c.getBoundingClientRect(); c.classList.add('hint'); }
+    await say('where-' + asked, step, mine);
+  }
+};
+const begin = i => {
+  friend = i; has = new Set(); $('start').hidden = true; $('play').hidden = false;
+  kid = $('kid'); kid.innerHTML = kidSVG(FRIENDS[i], false); now = POSE.sit.slice(); pose('sit'); caption(); deal();
+  go(async (step, mine) => { await step(wait(350)); await ask(step, mine); });
+};
+const give = (p, card) => {
+  if (has.has(p)) return;
+  has.add(p); chime(523, 784);
+  const from = card.getBoundingClientRect(), [x, y] = onScreen(p);
+  const fly = card.cloneNode(true); fly.className = ''; fly.style.cssText = `position:fixed;z-index:9;pointer-events:none;background:none;left:${from.left}px;top:${from.top}px;width:${from.width}px;height:${from.height}px`;
+  fly.firstElementChild.style.cssText = 'width:100%;height:100%'; document.body.append(fly); card.style.visibility = 'hidden';
+  fly.animate([{ transform: 'none' }, { transform: `translate(${x - from.left - from.width / 2}px,${y - from.top - from.height / 2}px)` }], { duration: 320, easing: 'cubic-bezier(.4,0,.3,1)' }).onfinish = () => fly.remove();
+  go(async (step, mine) => {
+    setTimeout(() => { if (!kid || !has.has(p)) return; for (const el of parts(p)) el.classList.remove('off'); flash(p, 'pop'); sparks(x, y); if (p === 'feet') pose('rest'); }, 300);
+    const more = PARTS.some(q => !has.has(q));
+    if (more) dealSoon(380); else { clearTimeout(dealing); dealing = 0; $('rail').innerHTML = ''; }
+    await step(wait(330)); await say(p, step, mine);
+    if (more) { await step(wait(350)); while (dealing) await step(wait(100)); await ask(step, mine); }
+    else { await step(wait(200)); await meet(step, mine); }
+  });
+};
+
+const ARROW = '<svg viewBox="0 0 60 60" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 30H50M33 13L50 30L33 47"/></svg>';
+const NOTE = '<svg viewBox="0 0 60 60" fill="#fff"><path d="M22 10L50 4V40A9 8 0 1 1 43 32V17L29 20V46A9 8 0 1 1 22 38Z"/></svg>';
+const button = (html, label, fn, cls = '') => { const b = document.createElement('button'); b.className = 'round ' + cls; b.innerHTML = html; b.setAttribute('aria-label', label); b.onclick = fn; $('rail').append(b); return b; };
+const only = (...a) => { $('rail').innerHTML = ''; return button(...a); };
+
+const question = async (key, next, step, mine) => {     // asks, then waits for her as long as she needs
+  pose('wave'); only(ARROW, 'She answered: go on', () => go(next)); again = () => go((s, m) => question(key, next, s, m));
+  await say(key, step, mine);
+  pose('rest'); $('play').classList.add('listening'); $('rail').firstElementChild.classList.add('ready');
+};
+let again = null;
+const meet = async (step, mine) => { pose('cheer'); again = null; await say('done', step, mine); await question('hello', named, step, mine); };
+const named = async (step, mine) => { $('rail').innerHTML = ''; pose('cheer'); chime(523, 659, 784); await say('nice', step, mine); await question('old', aged, step, mine); };
+const aged = async (step, mine) => { $('rail').innerHTML = ''; pose('cheer'); chime(523, 659, 784); await say('wow', step, mine); await singing(step, mine); };
+const singing = async (step, mine) => {
+  again = null; only(ARROW, 'Skip the song', () => go(ending)); pose('rest');
+  await say('sing', step, mine);
+  for (const l of order.length > 1 ? ['en', 'zh'] : ['en']) { await step(sing(l, mine)); pose('cheer'); await step(wait(900)); }
+  await ending(step, mine);
+};
+const sing = async (l, mine) => {
+  const [, map] = await Promise.all([clip(l + '-song'), songMap]); if (mine !== run) return;
+  if (!map || !clips[l + '-song']) return;
+  caption(); const list = map[l].events; let i = 0; pose('rest');
+  const done = play(l + '-song', mine), me = playing;
+  const timer = setInterval(() => {
+    if (mine !== run) return clearInterval(timer);
+    if (!playing) return;
+    const t = ac.currentTime - playing.at + .06;
+    while (i < list.length && t >= list[i][0]) { const w = list[i++][1]; pose(w); flash(w === 'toes' || w === 'knees' ? 'feet' : w, 'show'); const [en, zh, py] = WORDS[w]; $('en').textContent = l === 'en' ? en : ''; $('zh').textContent = l === 'zh' ? zh : ''; $('py').textContent = l === 'zh' ? py : ''; }
+  }, 30);
+  await done; clearInterval(timer);
+};
+const ending = async (step, mine) => {
+  $('rail').innerHTML = ''; button(NOTE, 'Sing again', () => go(singing), 'alt'); button(ARROW, 'Make another friend', home);
+  pose('wave'); await say('bye', step, mine); pose('rest'); caption();
+};
+const home = () => { clearTimeout(dealing); dealing = 0; held = null; hush(); kid = null; again = null; $('kid').innerHTML = ''; $('play').classList.remove('listening'); $('play').hidden = true; $('start').hidden = false; go((step, mine) => say('pick', step, mine)); };
+
+/* ---------- touch ---------- */
+// A tap or a drag, however rough, gives the friend the part. Extra fingers are ignored.
+$('rail').addEventListener('pointerdown', e => {
+  const c = e.target.closest('.card'); if (!c || held) return;
+  wake(); e.preventDefault(); held = { c, id: e.pointerId, x: e.clientX, y: e.clientY };
+  c.classList.remove('in', 'hint'); c.classList.add('held'); c.style.transform = 'scale(1.06)';
+});
+addEventListener('pointermove', e => { if (held && e.pointerId === held.id) held.c.style.transform = `translate(${e.clientX - held.x}px,${e.clientY - held.y}px) scale(1.06)`; });
+const drop = e => {
+  if (!held || e.pointerId !== held.id) return; const { c } = held; held = null;
+  if (c.isConnected && !$('play').hidden) give(c.dataset.p, c);
+};
+addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
+$('rail').addEventListener('click', e => { const c = e.target.closest('.card'); if (c && e.detail === 0) give(c.dataset.p, c); });   // keyboard
+$('stage').addEventListener('pointerdown', e => {       // tap the friend to hear the question again
+  if (e.target.closest('#home')) return; wake();
+  if (again) again(); else if (has.size < PARTS.length && kid && !held && !dealing) go(ask);
+});
+$('home').onclick = home;
+document.addEventListener('touchend', wake); document.addEventListener('pointerup', wake);
+document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (ac) ac.suspend(); } else if (ac) ac.resume().catch(() => {}); });
+
+/* ---------- first screen ---------- */
+$('friends').innerHTML = FRIENDS.map((f, i) => `<button data-i="${i}" aria-label="${f.name}" style="background:${f.bg}"><svg viewBox="60 20 480 740">${kidSVG(f, true).replace(/<g id="ear-dots">.*<\/g>/s, '')}</svg></button>`).join('');
+document.querySelectorAll('#friends svg').forEach(s => { place(s, POSE[s.closest('button').dataset.i % 2 ? 'wave' : 'rest']); const e = s.querySelector('ellipse'); e.setAttribute('fill', 'rgba(0,40,45,.16)'); e.setAttribute('rx', 205); });
+$('friends').onclick = e => { const b = e.target.closest('button'); if (b) { wake(); begin(+b.dataset.i); } };
+const mode = m => { order = m.split(','); document.querySelectorAll('#langs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m)); try { localStorage.setItem('friend-lang', m); } catch (e) {} };
+$('langs').onclick = e => { const b = e.target.closest('button'); if (b) { wake(); mode(b.dataset.m); } };
+let saved; try { saved = localStorage.getItem('friend-lang'); } catch (e) {}
+mode(['zh,en', 'en,zh', 'en'].includes(saved) ? saved : 'zh,en');
+const songMap = fetch('audio/songs.json').then(r => r.json()).catch(() => null);
+for (const k of Object.keys(WORDS)) if (!['head', 'shoulders', 'knees', 'toes'].includes(k)) { grab('en-' + k); grab('zh-' + k); }
+grab('en-song'); grab('zh-song');
+requestAnimationFrame(frame);
+if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+<style>.limb{fill:none;stroke-width:34;stroke-linecap:round}.sleeve{fill:none;stroke-width:52;stroke-linecap:round}</style>
+</body>
+</html>
