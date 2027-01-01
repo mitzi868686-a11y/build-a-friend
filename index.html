@@ -26,7 +26,7 @@ h1{margin:0;color:#fff;font-size:clamp(30px,6.4vmin,52px);line-height:1.05;font-
 #langs button{min-height:44px;padding:0 18px;border-radius:99px;background:none;color:#fff;font-size:17px;font-weight:700;white-space:nowrap}
 #langs [aria-pressed=true]{background:#fff;color:var(--ink)}
 #friends{flex:1;min-height:0;display:grid;gap:2.5vmin;grid-template-columns:repeat(4,minmax(0,1fr))}
-@media(orientation:portrait){#friends{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}}
+.tall #friends{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
 #friends button{border-radius:5vmin;overflow:hidden;min-height:0;box-shadow:0 1vmin 0 rgba(0,40,45,.28);transition:transform .12s}
 #friends button:active{transform:translateY(.7vmin) scale(.98)}
 #friends svg{width:100%;height:100%;display:block;padding:6% 4% 0}
@@ -367,6 +367,31 @@ $('home').onclick = home;
 document.addEventListener('touchend', wake); document.addEventListener('pointerup', wake);
 document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (ac) ac.suspend(); } else if (ac) ac.resume().catch(() => {}); });
+
+/* ---------- the same size every time ---------- */
+// When an iPad opens a game or is turned, it can go on giving the old shape of the screen for a moment, or lay the page out for the
+// other way round. So the game is cut to the part of the page that really shows, and looked at again until that has settled.
+const keepSize = (box, fitted) => {
+  const seen = window.visualViewport, root = document.documentElement, meta = document.querySelector('meta[name=viewport]'), plain = meta.content;
+  let w = 0, h = 0, looks = [], tries = 0;
+  const look = () => {
+    const W = Math.round(seen ? seen.width : innerWidth), H = Math.round(seen ? seen.height : innerHeight), changed = W !== w || H !== h;
+    if (document.hidden || !W || !H) return;             // in the background the iPad tries on both shapes for its own pictures
+    if (changed) { w = W; h = H; box.style.width = W + 'px'; box.style.height = H + 'px'; root.classList.toggle('tall', H > W); scrollTo(0, 0); }
+    fitted(W, H, changed);
+  };
+  // Still zoomed, or still laid out for the other way round: giving the page size again makes the iPad start over.
+  const reset = () => {
+    if (!seen || document.hidden || tries > 1 || Math.abs(seen.scale - 1) < .02 && Math.abs(root.clientWidth - seen.width) < 3) return;
+    tries++; meta.content = plain + ',minimum-scale=1'; setTimeout(() => { meta.content = plain; settle(); }, 80);
+  };
+  const settle = () => { looks.forEach(clearTimeout); look(); looks = [60, 150, 350, 700, 1500, 3000].map(t => setTimeout(look, t)); looks.push(setTimeout(reset, 900)); };
+  const again = () => { tries = 0; settle(); };
+  if (seen) seen.addEventListener('resize', settle);
+  addEventListener('resize', settle); addEventListener('orientationchange', again); addEventListener('pageshow', again); document.addEventListener('visibilitychange', again);
+  settle();
+};
+keepSize(document.body, () => {});
 
 /* ---------- first screen ---------- */
 $('friends').innerHTML = FRIENDS.map((f, i) => `<button data-i="${i}" aria-label="${f.name}" style="background:${f.bg}"><svg viewBox="60 20 480 740">${kidSVG(f, true).replace(/<g id="ear-dots">.*<\/g>/s, '')}</svg></button>`).join('');
